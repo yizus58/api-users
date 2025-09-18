@@ -5,18 +5,27 @@ import com.nelumbo.webflux.dto.request.UserUpdateRequest;
 import com.nelumbo.webflux.dto.response.UserResponse;
 import com.nelumbo.webflux.entity.User;
 import com.nelumbo.webflux.service.UserService;
+import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
+import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.reactive.function.BodyInserters;
 
 import java.net.URI;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class UserHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(UserHandler.class);
 
     private final UserService userService;
     private final Validator validator;
@@ -27,7 +36,12 @@ public class UserHandler {
 
     public Mono<ServerResponse> getUserId(ServerRequest request) {
         String id = request.pathVariable("id");
-        return ServerResponse.ok().body(userService.getById(id), UserResponse.class);
+        return userService.getById(id)
+                .flatMap(user -> ServerResponse.ok().bodyValue(user))
+                .onErrorResume(UserNotFoundException.class, e -> {
+                    log.warn("User not found: {}", e.getMessage());
+                    return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
+                });
     }
 
     public Mono<ServerResponse> createUser(ServerRequest request) {
@@ -36,12 +50,15 @@ public class UserHandler {
         return userRequestMono.flatMap(user -> {
             var violations = validator.validate(user);
             if (!violations.isEmpty()) {
-                return Mono.error(new org.springframework.web.bind.support.WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(user, "userCreateRequest")));
+                return Mono.error(new WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(user, "userCreateRequest")));
             }
             return userService.createUser(user)
                     .flatMap(createdUser -> ServerResponse.created(URI.create("/user/" + createdUser.getId()))
                             .bodyValue(createdUser));
-        });
+        }).onErrorResume(WebExchangeBindException.class, e ->
+                ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
+                        .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                        .collect(Collectors.joining(", "))));
     }
 
     public Mono<ServerResponse> updateUser(ServerRequest request) {
@@ -51,22 +68,35 @@ public class UserHandler {
         return userRequestMono.flatMap(userUpdateRequest -> {
             var violations = validator.validate(userUpdateRequest);
             if (!violations.isEmpty()) {
-                return Mono.error(new org.springframework.web.bind.support.WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(userUpdateRequest, "userUpdateRequest")));
+                return Mono.error(new WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(userUpdateRequest, "userUpdateRequest")));
             }
 
-            User user = new User();
-            user.setUsername(userUpdateRequest.getUsername());
-            user.setEmail(userUpdateRequest.getEmail());
-            user.setPassword(userUpdateRequest.getPassword());
-
-            return userService.updateUser(id, user)
+            return userService.updateUser(id, userUpdateRequest)
                     .flatMap(updatedUser -> ServerResponse.ok().bodyValue(updatedUser));
+        })
+        .onErrorResume(UserNotFoundException.class, e -> {
+            log.warn("User not found: {}", e.getMessage());
+            return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
+        })
+        .onErrorResume(WebExchangeBindException.class, e -> {
+            log.warn("Validation error during user update: {}", e.getMessage());
+            return ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
+                        .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                        .collect(Collectors.joining(", ")));
+        })
+        .onErrorResume(Throwable.class, e -> {
+            log.error("Unhandled error during user update for ID {}: {}", id, e.getMessage(), e);
+            return ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).bodyValue("An unexpected error occurred.");
         });
     }
 
     public Mono<ServerResponse> deleteUser(ServerRequest request) {
         String id = request.pathVariable("id");
         return userService.deleteUser(id)
-                .then(ServerResponse.noContent().build());
+                .then(ServerResponse.noContent().build())
+                .onErrorResume(UserNotFoundException.class, e -> {
+                    log.warn("User not found for deletion: {}", e.getMessage());
+                    return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
+                });
     }
 }

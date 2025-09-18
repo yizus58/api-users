@@ -2,6 +2,7 @@ package com.nelumbo.webflux.service;
 
 import com.nelumbo.webflux.dto.request.LoginRequest;
 import com.nelumbo.webflux.dto.request.UserCreateRequest;
+import com.nelumbo.webflux.dto.request.UserUpdateRequest;
 import com.nelumbo.webflux.dto.response.UserLoginResponse;
 import com.nelumbo.webflux.dto.response.UserResponse;
 import com.nelumbo.webflux.entity.User;
@@ -35,7 +36,9 @@ public class UserService {
     }
 
     public Mono<UserResponse> getById(String id) {
-        return userRepository.findById(id).map(userMapper::toResponse);
+        return userRepository.findById(id)
+                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .map(userMapper::toResponse);
     }
 
     public Mono<UserResponse> createUser(UserCreateRequest userCreateRequest) {
@@ -51,18 +54,24 @@ public class UserService {
                 }));
     }
 
-    public Mono<UserResponse> updateUser(String id, User user) {
+    public Mono<UserResponse> updateUser(String id, UserUpdateRequest userUpdateRequest) {
         return userRepository.findById(id)
-                .then(Mono.defer(() -> {
-                    user.setId(id);
-                    user.setPassword(passwordEncoder.encode(user.getPassword()));
-                    return userRepository.save(new User(id, user.getUsername(), user.getPassword(), user.getEmail(), user.getRole(), false))
-                            .map(userMapper::toResponse);
-        }));
+                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .flatMap(existingUser -> {
+                    existingUser.setUsername(userUpdateRequest.getUsername());
+                    existingUser.setEmail(userUpdateRequest.getEmail());
+                    if (userUpdateRequest.getPassword() != null && !userUpdateRequest.getPassword().isEmpty()) {
+                        existingUser.setPassword(passwordEncoder.encode(userUpdateRequest.getPassword()));
+                    }
+                    return userRepository.save(existingUser);
+                })
+                .map(userMapper::toResponse);
     }
 
     public Mono<Void> deleteUser(String id) {
-        return userRepository.deleteById(id);
+        return userRepository.findById(id)
+                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .flatMap(existingUser -> userRepository.deleteById(id));
     }
 
     public Mono<UserLoginResponse> login(LoginRequest loginRequest) {
