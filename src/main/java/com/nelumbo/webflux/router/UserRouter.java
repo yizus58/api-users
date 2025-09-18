@@ -15,7 +15,6 @@ public class UserRouter {
     @Bean
     public RouterFunction<ServerResponse> routerUser(UserHandler handler) {
         return RouterFunctions.route()
-                .GET(PATH, handler::getAllUsers)
                 .GET(PATH + "/", handler::getAllUsers)
                 .GET(PATH + "/{id}", handler::getUserId)
                 .POST(PATH + "/", handler::createUser)

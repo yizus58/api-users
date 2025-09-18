@@ -7,7 +7,9 @@ import com.nelumbo.webflux.exception.exceptions.DuplicateEmailException;
 import com.nelumbo.webflux.exception.exceptions.DuplicateUsernameException;
 import com.nelumbo.webflux.service.UserService;
 import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
+import com.nelumbo.webflux.exception.exceptions.InvalidCredentialsException;
 import jakarta.validation.Validator;
+import jakarta.validation.ConstraintViolation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -18,7 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.net.URI;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
@@ -50,12 +52,17 @@ public class UserHandler {
         return userRequestMono.flatMap(user -> {
             var violations = validator.validate(user);
             if (!violations.isEmpty()) {
-                return Mono.error(new WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(user, "userCreateRequest")));
+                return createValidationExceptionMono(violations);
             }
             return userService.createUser(user)
-                    .flatMap(createdUser -> ServerResponse.created(URI.create("/user/" + createdUser.getId()))
+                    .flatMap(createdUser -> ServerResponse.ok()
                             .bodyValue(createdUser));
-        }).onErrorResume(WebExchangeBindException.class, e ->
+        })
+        .onErrorResume(InvalidCredentialsException.class, e -> {
+            log.warn("Validation error during user creation: {}", e.getMessage());
+            return ServerResponse.badRequest().bodyValue(e.getMessage());
+        })
+        .onErrorResume(WebExchangeBindException.class, e ->
                 ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
                         .map(error -> error.getField() + ": " + error.getDefaultMessage())
                         .collect(Collectors.joining(", "))));
@@ -68,7 +75,7 @@ public class UserHandler {
         return userRequestMono.flatMap(userUpdateRequest -> {
             var violations = validator.validate(userUpdateRequest);
             if (!violations.isEmpty()) {
-                return Mono.error(new WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(userUpdateRequest, "userUpdateRequest")));
+                return createValidationExceptionMono(violations);
             }
 
             return userService.updateUser(id, userUpdateRequest)
@@ -101,8 +108,12 @@ public class UserHandler {
                 log.warn("Username already in use: {}", e.getMessage());
                 yield ServerResponse.status(HttpStatus.CONFLICT).bodyValue(e.getMessage());
             }
-            case WebExchangeBindException e -> {
+            case InvalidCredentialsException e -> {
                 log.warn("Validation error during user update: {}", e.getMessage());
+                yield ServerResponse.badRequest().bodyValue(e.getMessage());
+            }
+            case WebExchangeBindException e -> {
+                log.warn("Binding error during user update: {}", e.getMessage());
                 yield ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
                         .map(error -> error.getField() + ": " + error.getDefaultMessage())
                         .collect(Collectors.joining(", ")));
@@ -112,5 +123,12 @@ public class UserHandler {
                 yield ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).bodyValue("An unexpected error occurred.");
             }
         };
+    }
+
+    private Mono<ServerResponse> createValidationExceptionMono(Set<? extends ConstraintViolation<?>> violations) {
+        String errorMessage = violations.stream()
+                .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
+                .collect(Collectors.joining(", "));
+        return Mono.error(new InvalidCredentialsException(errorMessage));
     }
 }
