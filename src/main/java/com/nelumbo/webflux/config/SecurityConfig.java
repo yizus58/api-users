@@ -33,7 +33,7 @@ public class SecurityConfig {
                 .authenticationManager(authenticationManager)
                 .securityContextRepository(securityContextRepository)
                 .authorizeExchange(exchange -> exchange
-                        .pathMatchers("/users/**").permitAll()
+                        .pathMatchers("/user/**").permitAll()
                         .anyExchange().authenticated())
                 .build();
     }
