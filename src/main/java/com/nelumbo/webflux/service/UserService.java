@@ -52,8 +52,13 @@ public class UserService {
     }
 
     public Mono<UserResponse> updateUser(String id, User user) {
-        return userRepository.save(new User(id, user.getUsername(), user.getPassword(), user.getEmail(), user.getRole(), false))
-                .map(userMapper::toResponse);
+        return userRepository.findById(id)
+                .then(Mono.defer(() -> {
+                    user.setId(id);
+                    user.setPassword(passwordEncoder.encode(user.getPassword()));
+                    return userRepository.save(new User(id, user.getUsername(), user.getPassword(), user.getEmail(), user.getRole(), false))
+                            .map(userMapper::toResponse);
+        }));
     }
 
     public Mono<Void> deleteUser(String id) {
@@ -61,7 +66,6 @@ public class UserService {
     }
 
     public Mono<UserLoginResponse> login(LoginRequest loginRequest) {
-        System.out.println("ENTRO EN EL LOGIN " + loginRequest);
         return userRepository.findByEmail(loginRequest.getEmail())
                 .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
                 .flatMap(user -> {
@@ -83,7 +87,6 @@ public class UserService {
                                 token
                         ));
                     } else {
-                        System.out.println("ENTRO EN EL ERROR");
                         return Mono.error(new InvalidCredentialsException("Credenciales incorrectas"));
                     }
                 });
