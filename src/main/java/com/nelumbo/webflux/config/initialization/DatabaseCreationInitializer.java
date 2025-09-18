@@ -54,7 +54,6 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
                     Connection::close
             ).block(Duration.ofSeconds(30));
 
-            // Connect to the actual database to create the table
             ConnectionFactoryOptions tableCreationOptions = ConnectionFactoryOptions.parse(r2dbcUrl).mutate()
                     .option(Option.valueOf("user"), databaseUsername)
                     .option(Option.valueOf("password"), databasePassword)

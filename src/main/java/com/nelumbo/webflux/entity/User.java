@@ -2,7 +2,6 @@ package com.nelumbo.webflux.entity;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
 import org.springframework.data.domain.Persistable;
@@ -12,7 +11,6 @@ import java.util.UUID;
 
 @Data
 @AllArgsConstructor
-@NoArgsConstructor
 @Table(value = "users")
 public class User implements Persistable<String> {
 
@@ -29,6 +27,11 @@ public class User implements Persistable<String> {
 
     @Transient
     private boolean isNew = true;
+
+    public User() {
+        this.id = UUID.randomUUID().toString();
+        this.isNew = true;
+    }
 
     public User(String username, String password, String email, String role) {
         this.id = UUID.randomUUID().toString();
