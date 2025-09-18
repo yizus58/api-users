@@ -3,7 +3,8 @@ package com.nelumbo.webflux.handler;
 import com.nelumbo.webflux.dto.request.UserCreateRequest;
 import com.nelumbo.webflux.dto.request.UserUpdateRequest;
 import com.nelumbo.webflux.dto.response.UserResponse;
-import com.nelumbo.webflux.entity.User;
+import com.nelumbo.webflux.exception.exceptions.DuplicateEmailException;
+import com.nelumbo.webflux.exception.exceptions.DuplicateUsernameException;
 import com.nelumbo.webflux.service.UserService;
 import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
 import jakarta.validation.Validator;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.reactive.function.BodyInserters;
 
 import java.net.URI;
 import java.util.stream.Collectors;
@@ -74,20 +74,7 @@ public class UserHandler {
             return userService.updateUser(id, userUpdateRequest)
                     .flatMap(updatedUser -> ServerResponse.ok().bodyValue(updatedUser));
         })
-        .onErrorResume(UserNotFoundException.class, e -> {
-            log.warn("User not found: {}", e.getMessage());
-            return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
-        })
-        .onErrorResume(WebExchangeBindException.class, e -> {
-            log.warn("Validation error during user update: {}", e.getMessage());
-            return ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
-                        .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                        .collect(Collectors.joining(", ")));
-        })
-        .onErrorResume(Throwable.class, e -> {
-            log.error("Unhandled error during user update for ID {}: {}", id, e.getMessage(), e);
-            return ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).bodyValue("An unexpected error occurred.");
-        });
+        .onErrorResume(throwable -> handleUpdateUserError(throwable, id));
     }
 
     public Mono<ServerResponse> deleteUser(ServerRequest request) {
@@ -98,5 +85,32 @@ public class UserHandler {
                     log.warn("User not found for deletion: {}", e.getMessage());
                     return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
                 });
+    }
+
+    private Mono<ServerResponse> handleUpdateUserError(Throwable throwable, String id) {
+        return switch (throwable) {
+            case UserNotFoundException e -> {
+                log.warn("User not found: {}", e.getMessage());
+                yield ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
+            }
+            case DuplicateEmailException e -> {
+                log.warn("Email already in use: {}", e.getMessage());
+                yield ServerResponse.status(HttpStatus.CONFLICT).bodyValue(e.getMessage());
+            }
+            case DuplicateUsernameException e -> {
+                log.warn("Username already in use: {}", e.getMessage());
+                yield ServerResponse.status(HttpStatus.CONFLICT).bodyValue(e.getMessage());
+            }
+            case WebExchangeBindException e -> {
+                log.warn("Validation error during user update: {}", e.getMessage());
+                yield ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
+                        .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                        .collect(Collectors.joining(", ")));
+            }
+            default -> {
+                log.error("Unhandled error during user update for ID {}: {}", id, throwable.getMessage(), throwable);
+                yield ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).bodyValue("An unexpected error occurred.");
+            }
+        };
     }
 }
