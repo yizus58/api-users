@@ -11,6 +11,7 @@ import org.mapstruct.MappingConstants;
 public abstract class UserMapper {
 
     @Mapping(target = "role", constant = "SOCIO")
+    @Mapping(target = "id", ignore = true)
     public abstract User toEntity(UserCreateRequest dto);
     
     public abstract UserResponse toResponse(User user);

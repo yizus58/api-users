@@ -13,7 +13,7 @@ public class UserRouter {
     private static final String PATH = "/user";
 
     @Bean
-    public RouterFunction<ServerResponse> router(UserHandler handler) {
+    public RouterFunction<ServerResponse> routerUser(UserHandler handler) {
         return RouterFunctions.route()
                 .GET(PATH, handler::getAllUsers)
                 .GET(PATH + "/", handler::getAllUsers)
