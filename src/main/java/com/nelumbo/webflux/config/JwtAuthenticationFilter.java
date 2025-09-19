@@ -3,6 +3,7 @@ package com.nelumbo.webflux.config;
 import com.nelumbo.webflux.config.security.JwtService;
 import com.nelumbo.webflux.entity.User;
 import com.nelumbo.webflux.exception.exceptions.JwtProcessingException;
+import com.nelumbo.webflux.exception.exceptions.TokenExpiredException;
 import com.nelumbo.webflux.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,15 +48,16 @@ public class JwtAuthenticationFilter implements WebFilter {
             jwt = authHeader.substring(7);
             final String finalJwt = jwt;
 
-            Mono<String> uidMono = Mono.just(jwtService.extractUid(jwt))
+            Mono<String> uidMono = Mono.fromCallable(() -> jwtService.extractUid(finalJwt))
                     .onErrorResume(RuntimeException.class, e -> {
-                        Mono<String> errorMono;
-                        if (isSignatureError(e)) {
-                            errorMono = Mono.error(new JwtProcessingException("Token JWT inválido o firma no válida", HttpStatus.UNAUTHORIZED));
-                        } else {
-                            errorMono = Mono.error(new JwtProcessingException("Error al procesar token JWT, su token se debe encontrar vencido", HttpStatus.INTERNAL_SERVER_ERROR));
+                        if (e instanceof TokenExpiredException) {
+                            return Mono.error(new JwtProcessingException(e.getMessage(), HttpStatus.UNAUTHORIZED));
                         }
-                        return errorMono;
+                        if (isSignatureError(e)) {
+                            return Mono.error(new JwtProcessingException("Token JWT inválido o firma no válida", HttpStatus.UNAUTHORIZED));
+                        } else {
+                            return Mono.error(new JwtProcessingException("Error al procesar token JWT", HttpStatus.INTERNAL_SERVER_ERROR));
+                        }
                     });
 
             Mono<User> userMono = uidMono
@@ -78,7 +80,6 @@ public class JwtAuthenticationFilter implements WebFilter {
                         return writeErrorResponse(exchange, e.getStatus(), e.getMessage());
                     });
         }
-
         return chain.filter(exchange);
     }
 

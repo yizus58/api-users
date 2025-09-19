@@ -60,22 +60,18 @@ public class UserService {
                 .flatMap(existingUser -> validateEmailUniqueness(id, userUpdateRequest.getEmail(), existingUser))
                 .flatMap(userAfterEmailCheck -> validateUsernameUniqueness(id, userUpdateRequest.getUsername(), userAfterEmailCheck))
                 .flatMap(userToUpdate -> {
-                    System.out.println("Actualizando usuario: " + userToUpdate.getUsername());
 
                     userToUpdate.setUsername(userUpdateRequest.getUsername());
                     userToUpdate.setEmail(userUpdateRequest.getEmail());
                     if (userUpdateRequest.getPassword() != null && !userUpdateRequest.getPassword().isEmpty()) {
-                        System.out.println("Contraseña actualizada");
                         userToUpdate.setPassword(passwordEncoder.encode(userUpdateRequest.getPassword()));
                     }
-                    System.out.println("Usuario actualizado");
                     return userRepository.save(userToUpdate);
                 })
                 .map(userMapper::toResponse);
     }
 
     private Mono<User> validateEmailUniqueness(String userId, String email, User existingUser) {
-        System.out.println("Validando email de usuario: " + email);
         return userRepository.findByEmail(email)
                 .filter(foundUser -> !foundUser.getId().equals(userId))
                 .flatMap(duplicateUser -> Mono.<User>error(new DuplicateEmailException("El email " + email + " ya está registrado")))
@@ -84,7 +80,6 @@ public class UserService {
     }
 
     private Mono<User> validateUsernameUniqueness(String userId, String username, User existingUser) {
-        System.out.println("Validando nombre de usuario: " + username);
         return userRepository.findByUsername(username)
                 .filter(foundUser -> !foundUser.getId().equals(userId))
                 .flatMap(duplicateUser -> Mono.<User>error(new DuplicateUsernameException("El nombre de usuario " + username + " ya está registrado")))

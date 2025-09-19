@@ -18,7 +18,6 @@ public class UserRouter {
                 .GET(PATH + "/", handler::getAllUsers)
                 .GET(PATH + "/{id}", handler::getUserId)
                 .POST(PATH + "/", handler::createUser)
-                .POST(PATH + "/", handler::createUser)
                 .PUT(PATH + "/{id}", handler::updateUser)
                 .DELETE(PATH + "/{id}", handler::deleteUser)
                 .build();
