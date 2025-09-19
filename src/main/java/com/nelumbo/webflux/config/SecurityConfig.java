@@ -37,6 +37,7 @@ public class SecurityConfig {
                     .pathMatchers("/auth/**").permitAll()
                     .pathMatchers("/v3/**").permitAll()
                     .pathMatchers("/swagger-ui/**").permitAll()
+                    .pathMatchers("/user/reactive").permitAll()
                     .anyExchange().authenticated()
             )
             .exceptionHandling(exceptions -> exceptions

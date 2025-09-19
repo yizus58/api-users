@@ -19,7 +19,10 @@ import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.thymeleaf.spring6.context.webflux.ReactiveDataDriverContextVariable;
 
+import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -34,6 +37,12 @@ public class UserHandler {
 
     public Mono<ServerResponse> getAllUsers() {
         return ServerResponse.ok().body(userService.getAll(), UserResponse.class);
+    }
+
+    public Mono<ServerResponse> getAllUsersReactive(ServerRequest request) {
+        return ServerResponse.ok().render("users", Map.of("users",
+                new ReactiveDataDriverContextVariable(userService.getAll()
+                        .delayElements(Duration.ofSeconds(5)), 1)));
     }
 
     public Mono<ServerResponse> getUserId(ServerRequest request) {
