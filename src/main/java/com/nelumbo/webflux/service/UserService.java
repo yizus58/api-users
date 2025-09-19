@@ -1,5 +1,6 @@
 package com.nelumbo.webflux.service;
 
+import com.nelumbo.webflux.constant.ErrorConstants;
 import com.nelumbo.webflux.dto.request.LoginRequest;
 import com.nelumbo.webflux.dto.request.UserCreateRequest;
 import com.nelumbo.webflux.dto.request.UserUpdateRequest;
@@ -37,15 +38,15 @@ public class UserService {
 
     public Mono<UserResponse> getById(String id) {
         return userRepository.findById(id)
-                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .switchIfEmpty(Mono.error(new UserNotFoundException(ErrorConstants.USER_NOT_FOUND)))
                 .map(userMapper::toResponse);
     }
 
     public Mono<UserResponse> createUser(UserCreateRequest userCreateRequest) {
         return userRepository.findByEmail(userCreateRequest.getEmail())
-                .flatMap(existingUser -> Mono.error(new DuplicateEmailException("El email " + userCreateRequest.getEmail() + " ya está registrado")))
+                .flatMap(existingUser -> Mono.error(new DuplicateEmailException("El email " + userCreateRequest.getEmail() + ErrorConstants.ALREADY_REAGISTER)))
                 .then(userRepository.findByUsername(userCreateRequest.getUsername()))
-                .flatMap(existingUser -> Mono.error(new DuplicateUsernameException("El nombre de usuario " + userCreateRequest.getUsername() + " ya está registrado")))
+                .flatMap(existingUser -> Mono.error(new DuplicateUsernameException("El nombre de usuario " + userCreateRequest.getUsername() + ErrorConstants.ALREADY_REAGISTER)))
                 .then(Mono.defer(() -> {
                     User user = userMapper.toEntity(userCreateRequest);
                     user.setPassword(passwordEncoder.encode(user.getPassword()));
@@ -56,7 +57,7 @@ public class UserService {
 
     public Mono<UserResponse> updateUser(String id, UserUpdateRequest userUpdateRequest) {
         return userRepository.findById(id)
-                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .switchIfEmpty(Mono.error(new UserNotFoundException(ErrorConstants.USER_NOT_FOUND)))
                 .flatMap(existingUser -> validateEmailUniqueness(id, userUpdateRequest.getEmail(), existingUser))
                 .flatMap(userAfterEmailCheck -> validateUsernameUniqueness(id, userUpdateRequest.getUsername(), userAfterEmailCheck))
                 .flatMap(userToUpdate -> {
@@ -74,7 +75,7 @@ public class UserService {
     private Mono<User> validateEmailUniqueness(String userId, String email, User existingUser) {
         return userRepository.findByEmail(email)
                 .filter(foundUser -> !foundUser.getId().equals(userId))
-                .flatMap(duplicateUser -> Mono.<User>error(new DuplicateEmailException("El email " + email + " ya está registrado")))
+                .flatMap(duplicateUser -> Mono.<User>error(new DuplicateEmailException("El email " + email + ErrorConstants.ALREADY_REAGISTER)))
                 .switchIfEmpty(Mono.just(existingUser))
                 .cast(User.class);
     }
@@ -82,20 +83,20 @@ public class UserService {
     private Mono<User> validateUsernameUniqueness(String userId, String username, User existingUser) {
         return userRepository.findByUsername(username)
                 .filter(foundUser -> !foundUser.getId().equals(userId))
-                .flatMap(duplicateUser -> Mono.<User>error(new DuplicateUsernameException("El nombre de usuario " + username + " ya está registrado")))
+                .flatMap(duplicateUser -> Mono.<User>error(new DuplicateUsernameException("El nombre de usuario " + username + ErrorConstants.ALREADY_REAGISTER)))
                 .switchIfEmpty(Mono.just(existingUser))
                 .cast(User.class);
     }
 
     public Mono<Void> deleteUser(String id) {
         return userRepository.findById(id)
-                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .switchIfEmpty(Mono.error(new UserNotFoundException(ErrorConstants.USER_NOT_FOUND)))
                 .flatMap(existingUser -> userRepository.deleteById(id));
     }
 
     public Mono<UserLoginResponse> login(LoginRequest loginRequest) {
         return userRepository.findByEmail(loginRequest.getEmail())
-                .switchIfEmpty(Mono.error(new UserNotFoundException("No se encontro el usuario")))
+                .switchIfEmpty(Mono.error(new UserNotFoundException(ErrorConstants.USER_NOT_FOUND)))
                 .flatMap(user -> {
 
                     if (passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {

@@ -5,8 +5,6 @@ import com.nelumbo.webflux.entity.User;
 import com.nelumbo.webflux.exception.exceptions.JwtProcessingException;
 import com.nelumbo.webflux.exception.exceptions.TokenExpiredException;
 import com.nelumbo.webflux.repository.UserRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,7 +25,6 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter implements WebFilter {
 
-    private static final Logger loggers = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private final JwtService jwtService;
     private final UserRepository userRepository;
 
@@ -61,7 +58,7 @@ public class JwtAuthenticationFilter implements WebFilter {
                     });
 
             Mono<User> userMono = uidMono
-                    .flatMap(username -> userRepository.findById(username))
+                    .flatMap(userRepository::findById)
                     .switchIfEmpty(Mono.defer(() -> Mono.<User>error(new JwtProcessingException("Usuario no encontrado", HttpStatus.FORBIDDEN))));
 
             return userMono
@@ -76,9 +73,7 @@ public class JwtAuthenticationFilter implements WebFilter {
                         return chain.filter(exchange)
                                 .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(Mono.just(new SecurityContextImpl(authToken))));
                     })
-                    .onErrorResume(JwtProcessingException.class, e -> {
-                        return writeErrorResponse(exchange, e.getStatus(), e.getMessage());
-                    });
+                    .onErrorResume(JwtProcessingException.class, e -> writeErrorResponse(exchange, e.getStatus(), e.getMessage()));
         }
         return chain.filter(exchange);
     }

@@ -1,6 +1,7 @@
 package com.nelumbo.webflux.config.security;
 
 import com.nelumbo.webflux.exception.exceptions.JwtExtractException;
+import com.nelumbo.webflux.exception.exceptions.JwtGenerationException;
 import com.nelumbo.webflux.exception.exceptions.TokenExpiredException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -49,8 +50,7 @@ public class JwtService {
                     .signWith(key, SignatureAlgorithm.HS256)
                     .compact();
         } catch (Exception e) {
-            e.printStackTrace();
-            throw new RuntimeException("Error generating JWT token", e);
+            throw new JwtGenerationException("Error generating JWT token", e);
         }
     }
 
@@ -87,9 +87,10 @@ public class JwtService {
                     .parseClaimsJws(token)
                     .getBody();
         } catch (ExpiredJwtException e) {
-            throw new TokenExpiredException("El token JWT ha expirado");
-        } catch (Exception e) {
-            throw new JwtExtractException("Error al parsear token JWT");
+            throw new TokenExpiredException("El token JWT ha expirado: " + e.getMessage(), e);
+        }
+        catch (Exception e) {
+            throw new JwtExtractException("Error al parsear token JWT: " + e.getMessage(), e);
         }
     }
 

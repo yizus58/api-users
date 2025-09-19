@@ -32,7 +32,7 @@ public class UserHandler {
     private final UserService userService;
     private final Validator validator;
 
-    public Mono<ServerResponse> getAllUsers(ServerRequest request) {
+    public Mono<ServerResponse> getAllUsers() {
         return ServerResponse.ok().body(userService.getAll(), UserResponse.class);
     }
 

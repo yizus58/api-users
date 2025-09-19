@@ -44,7 +44,7 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
                     connectionFactory.create(),
                     connection -> checkDatabaseExists(connection, databaseName)
                             .flatMap(exists -> {
-                                if (!exists) {
+                                if ( Boolean.FALSE.equals(exists)) {
                                     return createDatabase(connection, databaseName);
                                 } else {
                                     logger.info("La base de datos '{}' ya existe.", databaseName);
@@ -67,7 +67,6 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
             ).block(Duration.ofSeconds(30));
 
         } catch (Exception e) {
-            logger.error("Error al verificar/crear la base de datos o la tabla con R2DBC: {}", e.getMessage(), e);
             throw new DatabaseInitializationException("Error al inicializar la base de datos o la tabla con R2DBC", e);
         }
     }
