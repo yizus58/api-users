@@ -17,8 +17,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.codec.DecodingException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.HandlerStrategies;
 import org.springframework.web.reactive.function.server.RouterFunction;
@@ -30,12 +36,16 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.hamcrest.Matchers;
 
 @ExtendWith(MockitoExtension.class)
 public class UserHandlerTest {
@@ -151,7 +161,7 @@ public class UserHandlerTest {
     void createUserWithMalformedJsonShouldReturnBadRequest() {
         webTestClient.post().uri("/users")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(BodyInserters.fromValue("{ \"username\": \"test\"")) // Malformed JSON
+                .body(BodyInserters.fromValue("{ \"username\": \"test ")) // Malformed JSON: missing closing quote and brace
                 .exchange()
                 .expectStatus().isBadRequest();
     }
@@ -270,9 +280,9 @@ public class UserHandlerTest {
 
     @Test
     void updateUserWithMalformedJsonShouldReturnBadRequest() {
-        webTestClient.put().uri("/users/1")
+        webTestClient.put().uri("/users/44a31f39-bd7e-48a3-975a-1297ea0914fc")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(BodyInserters.fromValue("{ \"username\": \"test\""))
+                .body(BodyInserters.fromValue("{ \"username\": \"test\" }"))
                 .exchange()
                 .expectStatus().isBadRequest();
     }
@@ -323,5 +333,96 @@ public class UserHandlerTest {
         webTestClient.delete().uri("/users/1")
                 .exchange()
                 .expectStatus().isNotFound();
+    }
+
+    @Test
+    void testCreateUserWebExchangeBindException() {
+        UserCreateRequest invalidRequest = new UserCreateRequest("", "invalid-email", "short");
+
+        webTestClient.post().uri("/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(invalidRequest)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("Invalid request that resulted in a null value from the service."));
+    }
+
+    @Test
+    void testCreateUserDecodingException() {
+        webTestClient.post().uri("/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(BodyInserters.fromValue("invalid json"))
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("Failed to read HTTP message"));
+    }
+
+    @Test
+    void testCreateUserHttpMessageNotReadableException() {
+        webTestClient.post().uri("/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(BodyInserters.fromValue("{ \"username\": \"\" }")) // Incomplete JSON
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("Invalid request that resulted in a null value from the service."));
+    }
+
+    @Test
+    void testUpdateUserWebExchangeBindException() {
+        UserUpdateRequest invalidRequest = new UserUpdateRequest("", "invalid-email", "short");
+
+        webTestClient.put().uri("/users/123")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(invalidRequest)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("Invalid request that resulted in a null value from the service."));
+    }
+
+    @Test
+    void testUpdateUserDecodingException() {
+        webTestClient.put().uri("/users/123")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(BodyInserters.fromValue("invalid json"))
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("Failed to read HTTP message"));
+    }
+
+    @Test
+    void testUpdateUserHttpMessageNotReadableException() {
+        webTestClient.put().uri("/users/123")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(BodyInserters.fromValue("{ \"username\": \"\" }")) // Incomplete JSON
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("Invalid request that resulted in a null value from the service."));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void updateUserWithInvalidData() {
+        UserUpdateRequest updateRequest = new UserUpdateRequest("", "updated@example.com", "password");
+        ConstraintViolation<UserUpdateRequest> violation = mock(ConstraintViolation.class);
+        Path path = mock(Path.class);
+        when(path.toString()).thenReturn("username");
+        when(violation.getPropertyPath()).thenReturn(path);
+        when(violation.getMessage()).thenReturn("must not be empty");
+        Set<ConstraintViolation<UserUpdateRequest>> violations = Set.of(violation);
+        when(validator.validate(any(UserUpdateRequest.class))).thenReturn(violations);
+
+        webTestClient.put().uri("/users/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(updateRequest)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .isEqualTo("username: must not be empty");
     }
 }

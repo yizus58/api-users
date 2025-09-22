@@ -44,15 +44,23 @@ public class UserService {
 
     public Mono<UserResponse> createUser(UserCreateRequest userCreateRequest) {
         return userRepository.findByEmail(userCreateRequest.getEmail())
-                .flatMap(existingUser -> Mono.error(new DuplicateEmailException("El email " + userCreateRequest.getEmail() + ErrorConstants.ALREADY_REAGISTER)))
-                .then(userRepository.findByUsername(userCreateRequest.getUsername()))
-                .flatMap(existingUser -> Mono.error(new DuplicateUsernameException("El nombre de usuario " + userCreateRequest.getUsername() + ErrorConstants.ALREADY_REAGISTER)))
-                .then(Mono.defer(() -> {
-                    User user = userMapper.toEntity(userCreateRequest);
-                    user.setPassword(passwordEncoder.encode(user.getPassword()));
-                    return userRepository.save(user)
-                            .map(userMapper::toResponse);
-                }));
+                .hasElement()
+                .flatMap(emailExists -> {
+                    if (Boolean.TRUE.equals(emailExists)) {
+                        return Mono.error(new DuplicateEmailException("El email " + userCreateRequest.getEmail() + ErrorConstants.ALREADY_REAGISTER));
+                    }
+                    return userRepository.findByUsername(userCreateRequest.getUsername())
+                            .hasElement()
+                            .flatMap(usernameExists -> {
+                                if (Boolean.TRUE.equals(usernameExists)) {
+                                    return Mono.error(new DuplicateUsernameException("El nombre de usuario " + userCreateRequest.getUsername() + ErrorConstants.ALREADY_REAGISTER));
+                                }
+                                User user = userMapper.toEntity(userCreateRequest);
+                                user.setPassword(passwordEncoder.encode(user.getPassword()));
+                                return userRepository.save(user)
+                                        .map(userMapper::toResponse);
+                            });
+                });
     }
 
     public Mono<UserResponse> updateUser(String id, UserUpdateRequest userUpdateRequest) {
@@ -65,7 +73,7 @@ public class UserService {
                     userToUpdate.setUsername(userUpdateRequest.getUsername());
                     userToUpdate.setEmail(userUpdateRequest.getEmail());
                     if (userUpdateRequest.getPassword() != null && !userUpdateRequest.getPassword().isEmpty()) {
-                        userToUpdate.setPassword(passwordEncoder.encode(userUpdateRequest.getPassword()));
+                        userToUpdate.setPassword(passwordEncoder.encode(userToUpdate.getPassword()));
                     }
                     return userRepository.save(userToUpdate);
                 })

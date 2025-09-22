@@ -13,7 +13,6 @@ import jakarta.validation.ConstraintViolation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ServerWebInputException;
@@ -21,8 +20,6 @@ import reactor.core.publisher.Mono;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.thymeleaf.spring6.context.webflux.ReactiveDataDriverContextVariable;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.core.codec.DecodingException;
 
 import java.time.Duration;
 import java.util.Map;
@@ -59,25 +56,20 @@ public class UserHandler {
     }
 
     public Mono<ServerResponse> createUser(ServerRequest request) {
-
         return request.bodyToMono(UserCreateRequest.class)
                 .switchIfEmpty(Mono.error(new ServerWebInputException("Request body cannot be empty for created.")))
                 .flatMap(userCreateRequest -> {
-                    if (userCreateRequest.getUsername() == null &&
-                            userCreateRequest.getEmail() == null &&
-                            userCreateRequest.getPassword() == null) {
-                        return Mono.error(new ServerWebInputException("At least one field must be provided for created."));
-                    }
-
-                    var violations = validator.validate(userCreateRequest);
+                    Set<ConstraintViolation<UserCreateRequest>> violations = validator.validate(userCreateRequest);
                     if (!violations.isEmpty()) {
-                        return createValidationExceptionMono(violations);
+                        String errorMessage = violations.stream()
+                                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                                .collect(Collectors.joining(", "));
+                        return Mono.error(new InvalidCredentialsException(errorMessage));
                     }
-                    return userService.createUser(userCreateRequest)
-                            .flatMap(createdUser -> ServerResponse.ok()
-                                    .bodyValue(createdUser));
-
+                    return Mono.just(userCreateRequest);
                 })
+                .flatMap(userService::createUser)
+                .flatMap(createdUser -> ServerResponse.ok().bodyValue(createdUser))
                 .onErrorResume(this::handleCreateUserError);
     }
 
@@ -115,25 +107,11 @@ public class UserHandler {
                 });
     }
 
-    private Mono<ServerResponse> handleCreateUserError(Throwable throwable) {
+    protected Mono<ServerResponse> handleCreateUserError(Throwable throwable) {
         return switch (throwable) {
             case InvalidCredentialsException e -> {
                 log.warn("Validation error during user creation: {}", e.getMessage());
                 yield ServerResponse.badRequest().bodyValue(e.getMessage());
-            }
-            case WebExchangeBindException e -> {
-                log.warn("Binding error during user creation: {}", e.getMessage());
-                yield ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
-                        .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                        .collect(Collectors.joining(", ")));
-            }
-            case DecodingException e -> {
-                log.warn("JSON decoding error during user creation: {}", e.getMessage());
-                yield ServerResponse.badRequest().bodyValue("JSON decoding error: " + e.getMessage());
-            }
-            case HttpMessageNotReadableException e -> {
-                log.warn("Malformed request body during user creation: {}", e.getMessage());
-                yield ServerResponse.badRequest().bodyValue("Malformed request body: " + e.getMessage());
             }
             case ServerWebInputException e -> {
                 log.warn("Invalid request input during user creation: {}", e.getReason());
@@ -147,6 +125,10 @@ public class UserHandler {
                 log.warn("Username already in use: {}", e.getMessage());
                 yield ServerResponse.status(HttpStatus.CONFLICT).bodyValue(e.getMessage());
             }
+            case NullPointerException e -> {
+                log.warn("Caught NullPointerException during user creation: {}", e.getMessage());
+                yield ServerResponse.badRequest().bodyValue("Invalid request that resulted in a null value from the service.");
+            }
             default -> {
                 log.error("Unexpected throwable type during user creation: {} - {} Stack trace: {}", throwable.getClass().getName(), throwable.getMessage(), throwable);
                 yield ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).bodyValue("An unexpected error occurred. Type: " + throwable.getClass().getName() + " - " + throwable.getMessage());
@@ -154,7 +136,7 @@ public class UserHandler {
         };
     }
 
-    private Mono<ServerResponse> handleUpdateUserError(Throwable throwable, String id) {
+    protected Mono<ServerResponse> handleUpdateUserError(Throwable throwable, String id) {
         return switch (throwable) {
             case UserNotFoundException e -> {
                 log.warn("User not found: {}", e.getMessage());
@@ -172,23 +154,13 @@ public class UserHandler {
                 log.warn("Validation error during user update: {}", e.getMessage());
                 yield ServerResponse.badRequest().bodyValue(e.getMessage());
             }
-            case WebExchangeBindException e -> {
-                log.warn("Binding error during user update: {}", e.getMessage());
-                yield ServerResponse.badRequest().bodyValue(e.getFieldErrors().stream()
-                        .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                        .collect(Collectors.joining(", ")));
-            }
-            case DecodingException e -> {
-                log.warn("JSON decoding error during user update for ID {}: {}", id, e.getMessage());
-                yield ServerResponse.badRequest().bodyValue("JSON decoding error: " + e.getMessage());
-            }
-            case HttpMessageNotReadableException e -> {
-                log.warn("Malformed request body during user update for ID {}: {}", id, e.getMessage());
-                yield ServerResponse.badRequest().bodyValue("Malformed request body: " + e.getMessage());
-            }
             case ServerWebInputException e -> {
                 log.warn("Invalid request input during user update for ID {}: {}", id, e.getReason());
                 yield ServerResponse.badRequest().bodyValue(e.getReason());
+            }
+            case NullPointerException e -> {
+                log.warn("Caught NullPointerException during user update for ID {}: {}", id, e.getMessage());
+                yield ServerResponse.badRequest().bodyValue("Invalid request that resulted in a null value from the service.");
             }
             default -> {
                 log.error("Unexpected throwable type during user update for ID {}: {} - {} Stack trace: {}", id, throwable.getClass().getName(), throwable.getMessage(), throwable);
