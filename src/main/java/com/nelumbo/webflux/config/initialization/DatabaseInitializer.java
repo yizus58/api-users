@@ -43,8 +43,7 @@ public class DatabaseInitializer {
                                 "admin",
                                 passwordEncoder.encode(passwordAdmin),
                                 "admin@mail.com",
-                                "ADMIN",
-                                null
+                                "ADMIN"
                         );
                         return userRepository.save(admin)
                                 .doOnSuccess(u -> logger.info("Admin user created successfully."));

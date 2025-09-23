@@ -17,6 +17,7 @@ import reactor.core.publisher.Mono;
 public class MallCenterService {
     private final MallCenterRepository mallCenterRepository;
     private final MallCenterMapper mallCenterMapper;
+    private final UserService userService;
 
     public Flux<MallCenterResponse> getAll() {
         return mallCenterRepository.findAll().map(mallCenterMapper::toDto);
@@ -29,25 +30,31 @@ public class MallCenterService {
     }
 
     public Mono<MallCenterResponse> createMallCenter(MallCenterRequest mallCenterRequest) {
-        MallCenter mallCenter = new MallCenter(
-                mallCenterRequest.getName(),
-                mallCenterRequest.getAddress(),
-                Long.parseLong(mallCenterRequest.getCapacityLocals()),
-                mallCenterRequest.getUserId()
-        );
-        return mallCenterRepository.save(mallCenter)
-                .map(mallCenterMapper::toDto);
+        return userService.getById(mallCenterRequest.getUserId())
+                .flatMap(user -> {
+                    MallCenter mallCenter = new MallCenter(
+                            mallCenterRequest.getName(),
+                            mallCenterRequest.getAddress(),
+                            Long.parseLong(mallCenterRequest.getCapacityLocals()),
+                            mallCenterRequest.getUserId()
+                    );
+                    return mallCenterRepository.save(mallCenter)
+                            .map(mallCenterMapper::toDto);
+                });
     }
 
     public Mono<MallCenterResponse> updateMallCenter(String id, MallCenterRequest mallCenterRequest) {
         return mallCenterRepository.findById(id)
+                .map(MallCenter::setAsNotNew)
                 .switchIfEmpty(Mono.error(new MallCenterNotFoundException(ErrorConstants.MALL_CENTER_NOT_FOUND)))
-                .flatMap(existingMall -> {
-                    existingMall.setName(mallCenterRequest.getName());
-                    existingMall.setAddress(mallCenterRequest.getAddress());
-                    existingMall.setCapacityLocals(Long.parseLong(mallCenterRequest.getCapacityLocals()));
-                    return mallCenterRepository.save(existingMall);
-                })
+                .flatMap(existingMall -> userService.getById(mallCenterRequest.getUserId())
+                        .flatMap(user -> {
+                            existingMall.setName(mallCenterRequest.getName());
+                            existingMall.setAddress(mallCenterRequest.getAddress());
+                            existingMall.setCapacityLocals(Long.parseLong(mallCenterRequest.getCapacityLocals()));
+                            existingMall.setUserId(mallCenterRequest.getUserId());
+                            return mallCenterRepository.save(existingMall);
+                        }))
                 .map(mallCenterMapper::toDto);
     }
 

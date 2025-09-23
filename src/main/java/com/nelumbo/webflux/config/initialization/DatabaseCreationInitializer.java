@@ -63,9 +63,7 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
 
             Mono.usingWhen(
                     tableCreationConnectionFactory.create(),
-                    connection -> dropMallCenterTableIfExists(connection)
-                            .then(dropUserTableIfExists(connection))
-                            .then(createUserTableIfNotExists(connection))
+                    connection -> createUserTableIfNotExists(connection)
                             .then(createMallCenterTableIfNotExists(connection)),
                     Connection::close
             ).block(Duration.ofSeconds(30));
@@ -102,7 +100,7 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
     }
 
     private Mono<Void> dropUserTableIfExists(Connection connection) {
-        String query = "DROP TABLE IF EXISTS users";
+        String query = "DROP TABLE IF EXISTS users CASCADE";
         logger.info("Eliminando la tabla 'users' si existe...");
         return Mono.from(connection.createStatement(query).execute())
                 .flatMap(result -> Mono.from(result.getRowsUpdated()))
@@ -111,7 +109,7 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
     }
 
     private Mono<Void> dropMallCenterTableIfExists(Connection connection) {
-        String query = "DROP TABLE IF EXISTS mall_centers";
+        String query = "DROP TABLE IF EXISTS mall_centers CASCADE";
         logger.info("Eliminando la tabla 'mall_centers' si existe...");
         return Mono.from(connection.createStatement(query).execute())
                 .flatMap(result -> Mono.from(result.getRowsUpdated()))
@@ -125,8 +123,7 @@ public class DatabaseCreationInitializer implements ApplicationContextInitialize
                        "username VARCHAR(255) NOT NULL UNIQUE, " +
                        "password VARCHAR(255) NOT NULL, " +
                        "email VARCHAR(255) NOT NULL UNIQUE, " +
-                       "role VARCHAR(255) NOT NULL, " +
-                       "mall_center_id VARCHAR(255))";
+                       "role VARCHAR(255) NOT NULL)";
         logger.info("Verificando/creando la tabla 'users'...");
         return Mono.from(connection.createStatement(query).execute())
                 .flatMap(result -> Mono.from(result.getRowsUpdated()))

@@ -4,6 +4,7 @@ import com.nelumbo.webflux.dto.request.MallCenterRequest;
 import com.nelumbo.webflux.dto.response.MallCenterResponse;
 import com.nelumbo.webflux.exception.exceptions.InvalidCredentialsException;
 import com.nelumbo.webflux.exception.exceptions.MallCenterNotFoundException;
+import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
 import com.nelumbo.webflux.service.MallCenterService;
 import jakarta.validation.ConstraintViolation;
 import lombok.RequiredArgsConstructor;
@@ -97,6 +98,9 @@ public class MallCenterHandler {
             return ServerResponse.status(HttpStatus.BAD_REQUEST).bodyValue(e.getMessage());
         }
         if (e instanceof MallCenterNotFoundException) {
+            return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
+        }
+        if (e instanceof UserNotFoundException ) {
             return ServerResponse.status(HttpStatus.NOT_FOUND).bodyValue(e.getMessage());
         }
         return ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).bodyValue("Internal server error");

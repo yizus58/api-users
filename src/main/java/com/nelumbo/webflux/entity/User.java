@@ -25,8 +25,6 @@ public class User implements Persistable<String> {
 
     private String role = "SOCIO";
 
-    private String mallCenterId;
-
     @Transient
     private boolean isNew = true;
 
@@ -35,13 +33,12 @@ public class User implements Persistable<String> {
         this.isNew = true;
     }
 
-    public User(String username, String password, String email, String role, String mallCenterId) {
+    public User(String username, String password, String email, String role) {
         this.id = UUID.randomUUID().toString();
         this.username = username;
         this.password = password;
         this.email = email;
         this.role = role;
-        this.mallCenterId = mallCenterId;
         this.isNew = true;
     }
 
