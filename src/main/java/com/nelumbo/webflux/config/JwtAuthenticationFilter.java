@@ -5,6 +5,7 @@ import com.nelumbo.webflux.entity.User;
 import com.nelumbo.webflux.exception.exceptions.JwtProcessingException;
 import com.nelumbo.webflux.exception.exceptions.TokenExpiredException;
 import com.nelumbo.webflux.repository.UserRepository;
+import io.jsonwebtoken.SignatureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -46,11 +47,11 @@ public class JwtAuthenticationFilter implements WebFilter {
             final String finalJwt = jwt;
 
             Mono<String> uidMono = Mono.fromCallable(() -> jwtService.extractUid(finalJwt))
-                    .onErrorResume(RuntimeException.class, e -> {
+                    .onErrorResume(e -> {
                         if (e instanceof TokenExpiredException) {
                             return Mono.error(new JwtProcessingException(e.getMessage(), HttpStatus.UNAUTHORIZED));
                         }
-                        if (isSignatureError(e)) {
+                        if (e instanceof SignatureException) {
                             return Mono.error(new JwtProcessingException("Token JWT inválido o firma no válida", HttpStatus.UNAUTHORIZED));
                         } else {
                             return Mono.error(new JwtProcessingException("Error al procesar token JWT", HttpStatus.INTERNAL_SERVER_ERROR));
@@ -82,12 +83,5 @@ public class JwtAuthenticationFilter implements WebFilter {
         exchange.getResponse().setStatusCode(status);
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(errorMessage.getBytes(StandardCharsets.UTF_8))));
-    }
-
-    private boolean isSignatureError(Exception e) {
-        String message = e.getMessage();
-        return message.contains("JWT signature does not match") || 
-               message.contains("signature") || 
-               message.contains("SignatureException");
     }
 }

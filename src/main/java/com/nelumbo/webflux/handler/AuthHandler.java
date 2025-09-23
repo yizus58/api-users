@@ -4,6 +4,7 @@ import com.nelumbo.webflux.dto.request.LoginRequest;
 import com.nelumbo.webflux.service.UserService;
 import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
 import com.nelumbo.webflux.exception.exceptions.InvalidCredentialsException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,19 +21,21 @@ public class AuthHandler {
     private final Validator validator;
 
     public Mono<ServerResponse> login(ServerRequest request) {
-        Mono<LoginRequest> loginRequestMono = request.bodyToMono(LoginRequest.class);
-
-        return loginRequestMono.flatMap(loginRequest -> {
-            var violations = validator.validate(loginRequest);
-            if (!violations.isEmpty()) {
-                return Mono.error(new org.springframework.web.bind.support.WebExchangeBindException(request.exchange().getRequiredAttribute("org.springframework.web.reactive.function.server.RouterFunctions.REQUEST_ATTRIBUTE"), new org.springframework.validation.BeanPropertyBindingResult(loginRequest, "loginRequest")));
-            }
-            return userService.login(loginRequest)
-                    .flatMap(userLoginResponse -> ServerResponse.ok().bodyValue(userLoginResponse))
-                    .onErrorResume(UserNotFoundException.class, e ->
-                            ServerResponse.status(HttpStatus.FORBIDDEN).bodyValue(e.getMessage()))
-                    .onErrorResume(InvalidCredentialsException.class, e ->
-                            ServerResponse.status(HttpStatus.UNAUTHORIZED).bodyValue(e.getMessage()));
-        });
+        return request.bodyToMono(LoginRequest.class)
+                .flatMap(loginRequest -> {
+                    var violations = validator.validate(loginRequest);
+                    if (!violations.isEmpty()) {
+                        return Mono.error(new ConstraintViolationException(violations));
+                    }
+                    return userService.login(loginRequest)
+                            .flatMap(userLoginResponse -> ServerResponse.ok().bodyValue(userLoginResponse))
+                            .onErrorResume(UserNotFoundException.class, e ->
+                                    ServerResponse.status(HttpStatus.FORBIDDEN).bodyValue(e.getMessage()))
+                            .onErrorResume(InvalidCredentialsException.class, e ->
+                                    ServerResponse.status(HttpStatus.UNAUTHORIZED).bodyValue(e.getMessage()));
+                })
+                .onErrorResume(ConstraintViolationException.class, e ->
+                        ServerResponse.badRequest().build())
+                .switchIfEmpty(ServerResponse.badRequest().build());
     }
 }
