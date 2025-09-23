@@ -1,6 +1,7 @@
 package com.nelumbo.webflux.mapper;
 
-import com.nelumbo.webflux.dto.MallCenterResponse;
+import com.nelumbo.webflux.dto.request.MallCenterRequest;
+import com.nelumbo.webflux.dto.response.MallCenterResponse;
 import com.nelumbo.webflux.entity.MallCenter;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
@@ -12,5 +13,5 @@ public interface MallCenterMapper {
 
     MallCenterResponse toDto( MallCenter mallCenter);
 
-    MallCenter toEntity( MallCenterResponse mallCenterDto);
+    MallCenter toEntity( MallCenterRequest mallCenterRequest);
 }

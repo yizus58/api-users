@@ -1,4 +1,4 @@
-package com.nelumbo.webflux.dto;
+package com.nelumbo.webflux.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;

@@ -26,7 +26,7 @@ public class MallCenter implements Persistable<String> {
     private String userId;
 
     @Transient
-    private boolean isNew = true;
+    private boolean isNew;
 
     public MallCenter() {
         this.id = UUID.randomUUID().toString();

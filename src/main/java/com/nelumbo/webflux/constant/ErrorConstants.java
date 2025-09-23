@@ -17,4 +17,5 @@ public final class ErrorConstants {
     public static final String UNEXPECTED_ERROR = "An unexpected error occurred";
     public static final String ALREADY_REAGISTER = " ya está registrado";
     public static final String USER_NOT_FOUND = "No se encontro el usuario";
+    public static final String MALL_CENTER_NOT_FOUND = "No se encontro el centro comercial";
 }

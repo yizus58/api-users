@@ -1,5 +1,6 @@
 package com.nelumbo.webflux.router;
 
+import com.nelumbo.webflux.constant.ErrorConstants;
 import com.nelumbo.webflux.handler.MallCenterHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +17,10 @@ public class MallCenterRouter {
     public RouterFunction<ServerResponse> mallCenterRoutes(MallCenterHandler handler) {
         return RouterFunctions.route()
                 .GET(PATH + "/", request -> handler.getAllMallCenters())
+                .GET(PATH + ErrorConstants.ID_ROUTE, handler::getIdMallCenters)
+                .POST(PATH + "/", handler::createMallCenter)
+                .PUT(PATH + ErrorConstants.ID_ROUTE, handler::updateMallCenter)
+                .DELETE(PATH + ErrorConstants.ID_ROUTE, handler::deleteMallCenter)
                 .build();
     }
 }
