@@ -1,9 +1,9 @@
-package com.nelumbo.webflux.services.impl;
+package com.nelumbo.webflux.service.impl;
 
 import com.nelumbo.webflux.dto.request.LoginRequest;
 import com.nelumbo.webflux.dto.response.UserLoginResponse;
 import com.nelumbo.webflux.service.UserService;
-import com.nelumbo.webflux.services.AuthService;
+import com.nelumbo.webflux.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;

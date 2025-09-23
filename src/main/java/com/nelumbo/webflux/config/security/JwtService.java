@@ -87,10 +87,10 @@ public class JwtService {
                     .parseClaimsJws(token)
                     .getBody();
         } catch (ExpiredJwtException e) {
-            throw new TokenExpiredException("El token JWT ha expirado: " + e.getMessage(), e);
+            throw new TokenExpiredException("El token JWT ha expirado");
         }
         catch (Exception e) {
-            throw new JwtExtractException("Error al parsear token JWT: " + e.getMessage(), e);
+            throw new JwtExtractException("Error al parsear token JWT");
         }
     }
 

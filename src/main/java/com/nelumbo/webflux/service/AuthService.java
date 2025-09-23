@@ -1,4 +1,4 @@
-package com.nelumbo.webflux.services;
+package com.nelumbo.webflux.service;
 
 import com.nelumbo.webflux.dto.request.LoginRequest;
 import com.nelumbo.webflux.dto.response.UserLoginResponse;
