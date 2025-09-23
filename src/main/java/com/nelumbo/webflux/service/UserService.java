@@ -1,5 +1,6 @@
 package com.nelumbo.webflux.service;
 
+import com.nelumbo.webflux.config.security.JwtService;
 import com.nelumbo.webflux.constant.ErrorConstants;
 import com.nelumbo.webflux.dto.request.LoginRequest;
 import com.nelumbo.webflux.dto.request.UserCreateRequest;
@@ -11,9 +12,10 @@ import com.nelumbo.webflux.exception.exceptions.DuplicateEmailException;
 import com.nelumbo.webflux.exception.exceptions.DuplicateUsernameException;
 import com.nelumbo.webflux.exception.exceptions.InvalidCredentialsException;
 import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
+import com.nelumbo.webflux.mapper.MallCenterMapper;
 import com.nelumbo.webflux.mapper.UserMapper;
+import com.nelumbo.webflux.repository.MallCenterRepository;
 import com.nelumbo.webflux.repository.UserRepository;
-import com.nelumbo.webflux.config.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,8 @@ public class UserService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final MallCenterRepository mallCenterRepository;
+    private final MallCenterMapper mallCenterMapper;
 
     public Flux<UserResponse> getAll() {
         return userRepository.findAll().map(userMapper::toResponse);
@@ -39,7 +43,16 @@ public class UserService {
     public Mono<UserResponse> getById(String id) {
         return userRepository.findById(id)
                 .switchIfEmpty(Mono.error(new UserNotFoundException(ErrorConstants.USER_NOT_FOUND)))
-                .map(userMapper::toResponse);
+                .flatMap(user -> {
+                    UserResponse userResponse = userMapper.toResponse(user);
+                    return mallCenterRepository.findByUserId(id)
+                            .map(mallCenterMapper::toResponse)
+                            .collectList()
+                            .map(mallCenters -> {
+                                userResponse.setMallCenters(mallCenters);
+                                return userResponse;
+                            });
+                });
     }
 
     public Mono<UserResponse> createUser(UserCreateRequest userCreateRequest) {

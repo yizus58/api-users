@@ -20,13 +20,13 @@ public class MallCenterService {
     private final UserService userService;
 
     public Flux<MallCenterResponse> getAll() {
-        return mallCenterRepository.findAll().map(mallCenterMapper::toDto);
+        return mallCenterRepository.findAll().map(mallCenterMapper::toResponse);
     }
 
     public Mono<MallCenterResponse> getById(String id) {
         return mallCenterRepository.findById(id)
                 .switchIfEmpty(Mono.error(new MallCenterNotFoundException(ErrorConstants.MALL_CENTER_NOT_FOUND)))
-                .map(mallCenterMapper::toDto);
+                .map(mallCenterMapper::toResponse);
     }
 
     public Mono<MallCenterResponse> createMallCenter(MallCenterRequest mallCenterRequest) {
@@ -39,7 +39,7 @@ public class MallCenterService {
                             mallCenterRequest.getUserId()
                     );
                     return mallCenterRepository.save(mallCenter)
-                            .map(mallCenterMapper::toDto);
+                            .map(mallCenterMapper::toResponse);
                 });
     }
 
@@ -55,7 +55,7 @@ public class MallCenterService {
                             existingMall.setUserId(mallCenterRequest.getUserId());
                             return mallCenterRepository.save(existingMall);
                         }))
-                .map(mallCenterMapper::toDto);
+                .map(mallCenterMapper::toResponse);
     }
 
     public Mono<Void> deleteMallCenter(String id) {

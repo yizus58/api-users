@@ -11,7 +11,7 @@ public interface MallCenterMapper {
 
     MallCenterMapper INSTANCE = Mappers.getMapper(MallCenterMapper.class);
 
-    MallCenterResponse toDto( MallCenter mallCenter);
+    MallCenterResponse toResponse(MallCenter mallCenter);
 
-    MallCenter toEntity( MallCenterRequest mallCenterRequest);
+    MallCenter toEntity(MallCenterRequest mallCenterRequest);
 }
