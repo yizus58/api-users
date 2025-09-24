@@ -79,7 +79,7 @@ public class UserHandlerTest {
 
     @Test
     void getAllUsers() {
-        UserResponse userResponse = new UserResponse("1", "testuser", "test@example.com", "SOCIO");
+        UserResponse userResponse = new UserResponse("1", "testuser", "test@example.com", "SOCIO", null);
         when(userService.getAll()).thenReturn(Flux.just(userResponse));
 
         webTestClient.get().uri("/users")
@@ -96,7 +96,7 @@ public class UserHandlerTest {
 
     @Test
     void getUserIdFound() {
-        UserResponse userResponse = new UserResponse("1", "testuser", "test@example.com", "SOCIO");
+        UserResponse userResponse = new UserResponse("1", "testuser", "test@example.com", "SOCIO", null);
         when(userService.getById("1")).thenReturn(Mono.just(userResponse));
 
         webTestClient.get().uri("/users/1")
@@ -117,7 +117,7 @@ public class UserHandlerTest {
     @Test
     void createUserSuccessfully() {
         UserCreateRequest createRequest = new UserCreateRequest("newuser", "password", "new@example.com");
-        UserResponse userResponse = new UserResponse("1", "newuser", "new@example.com", "SOCIO");
+        UserResponse userResponse = new UserResponse("1", "newuser", "new@example.com", "SOCIO", null);
 
         when(validator.validate(any(UserCreateRequest.class))).thenReturn(Collections.emptySet());
         when(userService.createUser(any(UserCreateRequest.class))).thenReturn(Mono.just(userResponse));
@@ -204,7 +204,7 @@ public class UserHandlerTest {
     @Test
     void updateUserSuccessfully() {
         UserUpdateRequest updateRequest = new UserUpdateRequest("updateduser", "updated@example.com", "password");
-        UserResponse userResponse = new UserResponse("1", "updateduser", "updated@example.com", "SOCIO");
+        UserResponse userResponse = new UserResponse("1", "updateduser", "updated@example.com", "SOCIO", null);
 
         when(validator.validate(any(UserUpdateRequest.class))).thenReturn(Collections.emptySet());
         when(userService.updateUser(anyString(), any(UserUpdateRequest.class))).thenReturn(Mono.just(userResponse));

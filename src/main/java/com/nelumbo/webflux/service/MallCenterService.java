@@ -35,7 +35,7 @@ public class MallCenterService {
                     MallCenter mallCenter = new MallCenter(
                             mallCenterRequest.getName(),
                             mallCenterRequest.getAddress(),
-                            Long.parseLong(mallCenterRequest.getCapacityLocals()),
+                            Long.parseLong(mallCenterRequest.getCapacityLocals().toUpperCase().replace("L", "")),
                             mallCenterRequest.getUserId()
                     );
                     return mallCenterRepository.save(mallCenter)
@@ -51,7 +51,7 @@ public class MallCenterService {
                         .flatMap(user -> {
                             existingMall.setName(mallCenterRequest.getName());
                             existingMall.setAddress(mallCenterRequest.getAddress());
-                            existingMall.setCapacityLocals(Long.parseLong(mallCenterRequest.getCapacityLocals()));
+                            existingMall.setCapacityLocals(Long.parseLong(mallCenterRequest.getCapacityLocals().toUpperCase().replace("L", "")));
                             existingMall.setUserId(mallCenterRequest.getUserId());
                             return mallCenterRepository.save(existingMall);
                         }))
