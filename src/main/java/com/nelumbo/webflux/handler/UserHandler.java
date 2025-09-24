@@ -39,7 +39,7 @@ public class UserHandler {
         return ServerResponse.ok().body(userService.getAll(), UserResponse.class);
     }
 
-    public Mono<ServerResponse> getAllUsersReactive(ServerRequest request) {
+    public Mono<ServerResponse> getAllUsersReactive() {
         return ServerResponse.ok().render("users", Map.of("users",
                 new ReactiveDataDriverContextVariable(userService.getAll()
                         .delayElements(Duration.ofSeconds(5)), 1)));

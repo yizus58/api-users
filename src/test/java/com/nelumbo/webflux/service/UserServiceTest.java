@@ -11,7 +11,9 @@ import com.nelumbo.webflux.exception.exceptions.DuplicateEmailException;
 import com.nelumbo.webflux.exception.exceptions.DuplicateUsernameException;
 import com.nelumbo.webflux.exception.exceptions.InvalidCredentialsException;
 import com.nelumbo.webflux.exception.exceptions.UserNotFoundException;
+import com.nelumbo.webflux.mapper.MallCenterMapper;
 import com.nelumbo.webflux.mapper.UserMapper;
+import com.nelumbo.webflux.repository.MallCenterRepository;
 import com.nelumbo.webflux.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +48,12 @@ class UserServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private MallCenterRepository mallCenterRepository;
+
+    @Mock
+    private MallCenterMapper mallCenterMapper;
+
     @InjectMocks
     private UserService userService;
 
@@ -68,6 +76,7 @@ class UserServiceTest {
         UserResponse userResponse = new UserResponse();
         when(userRepository.findById(userId)).thenReturn(Mono.just(user));
         when(userMapper.toResponse(user)).thenReturn(userResponse);
+        when(mallCenterRepository.findByUserId(userId)).thenReturn(Flux.empty());
 
         StepVerifier.create(userService.getById(userId))
                 .expectNext(userResponse)

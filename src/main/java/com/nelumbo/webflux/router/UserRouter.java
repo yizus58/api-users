@@ -17,7 +17,7 @@ public class UserRouter {
     public RouterFunction<ServerResponse> routerUser(UserHandler handler) {
         return RouterFunctions.route()
                 .GET(PATH + "/", request -> handler.getAllUsers())
-                .GET(PATH + "/reactive", handler::getAllUsersReactive)
+                .GET(PATH + "/reactive", request -> handler.getAllUsersReactive())
                 .GET(PATH + ErrorConstants.ID_ROUTE, handler::getUserId)
                 .POST(PATH + "/", handler::createUser)
                 .PUT(PATH + ErrorConstants.ID_ROUTE, handler::updateUser)

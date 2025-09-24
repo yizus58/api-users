@@ -56,7 +56,7 @@ public class UserHandlerTest {
     void setUp() {
         RouterFunction<ServerResponse> routerFunction = RouterFunctions.route()
                 .GET("/users", request -> userHandler.getAllUsers())
-                .GET("/users/reactive", userHandler::getAllUsersReactive)
+                .GET("/users/reactive", request -> userHandler.getAllUsersReactive())
                 .GET("/users/{id}", userHandler::getUserId)
                 .POST("/users", userHandler::createUser)
                 .PUT("/users/{id}", userHandler::updateUser)
@@ -389,7 +389,7 @@ public class UserHandlerTest {
     void testUpdateUserHttpMessageNotReadableException() {
         webTestClient.put().uri("/users/123")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(BodyInserters.fromValue("{ \"username\": \"\" }")) // Incomplete JSON
+                .body(BodyInserters.fromValue("{ \"username\": \"\" }"))  // Incomplete JSON
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody(String.class)
@@ -415,5 +415,18 @@ public class UserHandlerTest {
                 .expectStatus().isBadRequest()
                 .expectBody(String.class)
                 .isEqualTo("username: must not be empty");
+    }
+
+    @Test
+    void updateUserWithAllFieldsNull() {
+        UserUpdateRequest updateRequest = new UserUpdateRequest(null, null, null);
+
+        webTestClient.put().uri("/users/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(updateRequest)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody(String.class)
+                .value(Matchers.containsString("At least one field must be provided for update."));
     }
 }
