@@ -5,6 +5,8 @@ import com.nelumbo.webflux.application.port.in.UpdateUserCommand;
 import com.nelumbo.webflux.application.port.in.UserDetails;
 import com.nelumbo.webflux.domain.exception.DuplicateEmailException;
 import com.nelumbo.webflux.domain.exception.DuplicateUsernameException;
+import com.nelumbo.webflux.domain.exception.SelfDeletionException;
+import com.nelumbo.webflux.domain.exception.UserHasMallCentersException;
 import com.nelumbo.webflux.domain.exception.UserNotFoundException;
 import com.nelumbo.webflux.domain.model.MallCenter;
 import com.nelumbo.webflux.domain.model.User;
@@ -177,8 +179,8 @@ class UserRoutesTest extends WebLayerTestSupport {
 
     @Test
     void delete_ok_is204_andUnknown_is404() {
-        when(manageUsers.delete("u1")).thenReturn(Mono.empty());
-        when(manageUsers.delete("x")).thenReturn(Mono.error(new UserNotFoundException()));
+        when(manageUsers.delete(ADMIN_ACTOR, "u1")).thenReturn(Mono.empty());
+        when(manageUsers.delete(ADMIN_ACTOR, "x")).thenReturn(Mono.error(new UserNotFoundException()));
 
         client.delete().uri("/user/u1").headers(h -> h.setBearerAuth(adminToken())).exchange()
                 .expectStatus().isNoContent();
@@ -188,8 +190,26 @@ class UserRoutesTest extends WebLayerTestSupport {
     }
 
     @Test
+    void delete_userOwningMallCenters_is409() {
+        when(manageUsers.delete(ADMIN_ACTOR, "u1")).thenReturn(Mono.error(new UserHasMallCentersException()));
+
+        client.delete().uri("/user/u1").headers(h -> h.setBearerAuth(adminToken())).exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody(String.class).isEqualTo(UserHasMallCentersException.MESSAGE);
+    }
+
+    @Test
+    void delete_ownAccount_is409() {
+        when(manageUsers.delete(ADMIN_ACTOR, "admin-id")).thenReturn(Mono.error(new SelfDeletionException()));
+
+        client.delete().uri("/user/admin-id").headers(h -> h.setBearerAuth(adminToken())).exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody(String.class).isEqualTo(SelfDeletionException.MESSAGE);
+    }
+
+    @Test
     void unexpectedError_isGeneric500WithoutInternals() {
-        when(manageUsers.delete("u1")).thenReturn(Mono.error(new IllegalStateException("constraint fk_x on table users")));
+        when(manageUsers.delete(ADMIN_ACTOR, "u1")).thenReturn(Mono.error(new IllegalStateException("constraint fk_x on table users")));
 
         client.delete().uri("/user/u1").headers(h -> h.setBearerAuth(adminToken())).exchange()
                 .expectStatus().isEqualTo(500)
@@ -212,6 +232,6 @@ class UserRoutesTest extends WebLayerTestSupport {
                 .expectStatus().isOk()
                 .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_HTML)
                 .expectBody(String.class).value(html -> org.assertj.core.api.Assertions.assertThat(html)
-                        .contains("<td>u1</td>").contains("<td>ana@mail.com</td>"));
+                        .contains("<td>u1</td>").contains("<td>ana@mail.com</td>").contains("<td>SOCIO</td>"));
     }
 }

@@ -1,6 +1,7 @@
 package com.nelumbo.webflux.infrastructure.adapter.in.web.handler;
 
 import com.nelumbo.webflux.application.port.in.ManageMallCentersUseCase;
+import com.nelumbo.webflux.infrastructure.adapter.in.web.CurrentActor;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.RequestValidator;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.dto.request.MallCenterRequest;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.dto.response.MallCenterResponse;
@@ -21,11 +22,13 @@ public class MallCenterHandler {
     private final RequestValidator requestValidator;
 
     public Mono<ServerResponse> getAll(ServerRequest request) {
-        return ServerResponse.ok().body(manageMallCenters.findAll().map(WebMapper::toResponse), MallCenterResponse.class);
+        return CurrentActor.of(request).flatMap(actor -> ServerResponse.ok()
+                .body(manageMallCenters.findAll(actor).map(WebMapper::toResponse), MallCenterResponse.class));
     }
 
     public Mono<ServerResponse> getById(ServerRequest request) {
-        return manageMallCenters.findById(request.pathVariable("id"))
+        return CurrentActor.of(request)
+                .flatMap(actor -> manageMallCenters.findById(actor, request.pathVariable("id")))
                 .map(WebMapper::toResponse)
                 .flatMap(mallCenter -> ServerResponse.ok().bodyValue(mallCenter));
     }
@@ -33,7 +36,8 @@ public class MallCenterHandler {
     public Mono<ServerResponse> create(ServerRequest request) {
         return requestValidator.readValidBody(request, MallCenterRequest.class, "Request body cannot be empty for created.")
                 .map(WebMapper::toCommand)
-                .flatMap(manageMallCenters::create)
+                .zipWith(CurrentActor.of(request))
+                .flatMap(t -> manageMallCenters.create(t.getT2(), t.getT1()))
                 .map(WebMapper::toResponse)
                 .flatMap(mallCenter -> ServerResponse.status(HttpStatus.CREATED).bodyValue(mallCenter));
     }
@@ -42,13 +46,15 @@ public class MallCenterHandler {
         String id = request.pathVariable("id");
         return requestValidator.readValidBody(request, MallCenterRequest.class, "Request body cannot be empty for update.")
                 .map(WebMapper::toCommand)
-                .flatMap(command -> manageMallCenters.update(id, command))
+                .zipWith(CurrentActor.of(request))
+                .flatMap(t -> manageMallCenters.update(t.getT2(), id, t.getT1()))
                 .map(WebMapper::toResponse)
                 .flatMap(mallCenter -> ServerResponse.ok().bodyValue(mallCenter));
     }
 
     public Mono<ServerResponse> delete(ServerRequest request) {
-        return manageMallCenters.delete(request.pathVariable("id"))
+        return CurrentActor.of(request)
+                .flatMap(actor -> manageMallCenters.delete(actor, request.pathVariable("id")))
                 .then(ServerResponse.noContent().build());
     }
 }

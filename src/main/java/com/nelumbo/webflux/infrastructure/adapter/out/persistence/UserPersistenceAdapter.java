@@ -1,10 +1,12 @@
 package com.nelumbo.webflux.infrastructure.adapter.out.persistence;
 
 import com.nelumbo.webflux.application.port.out.UserRepositoryPort;
+import com.nelumbo.webflux.domain.exception.UserHasMallCentersException;
 import com.nelumbo.webflux.domain.model.User;
 import com.nelumbo.webflux.infrastructure.adapter.out.persistence.mapper.PersistenceMapper;
 import com.nelumbo.webflux.infrastructure.adapter.out.persistence.repository.UserR2dbcRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -49,6 +51,8 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     public Mono<Void> deleteById(String id) {
-        return repository.deleteById(id);
+        // Only foreign key on users: mall_centers.user_id. A violation means the user still owns mall centers.
+        return repository.deleteById(id)
+                .onErrorMap(DataIntegrityViolationException.class, e -> new UserHasMallCentersException());
     }
 }

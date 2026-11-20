@@ -1,5 +1,6 @@
 package com.nelumbo.webflux.application.service;
 
+import com.nelumbo.webflux.application.port.in.Actor;
 import com.nelumbo.webflux.application.port.in.CreateUserCommand;
 import com.nelumbo.webflux.application.port.in.UpdateUserCommand;
 import com.nelumbo.webflux.application.port.out.MallCenterRepositoryPort;
@@ -7,6 +8,8 @@ import com.nelumbo.webflux.application.port.out.PasswordHasherPort;
 import com.nelumbo.webflux.application.port.out.UserRepositoryPort;
 import com.nelumbo.webflux.domain.exception.DuplicateEmailException;
 import com.nelumbo.webflux.domain.exception.DuplicateUsernameException;
+import com.nelumbo.webflux.domain.exception.SelfDeletionException;
+import com.nelumbo.webflux.domain.exception.UserHasMallCentersException;
 import com.nelumbo.webflux.domain.exception.UserNotFoundException;
 import com.nelumbo.webflux.domain.model.MallCenter;
 import com.nelumbo.webflux.domain.model.User;
@@ -175,22 +178,51 @@ class UserManagementServiceTest {
                 .verify();
     }
 
+    private static final Actor ADMIN = new Actor("admin-id", "ADMIN");
+
     @Test
-    void delete_existingUser_deletesById() {
+    void delete_userWithoutMallCenters_deletesById() {
         when(userRepository.findById("u1")).thenReturn(Mono.just(ana));
+        when(mallCenterRepository.findByUserId("u1")).thenReturn(Flux.empty());
         when(userRepository.deleteById("u1")).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.delete("u1")).verifyComplete();
+        StepVerifier.create(service.delete(ADMIN, "u1")).verifyComplete();
         ArgumentCaptor<String> id = ArgumentCaptor.forClass(String.class);
         verify(userRepository).deleteById(id.capture());
         assertThat(id.getValue()).isEqualTo("u1");
     }
 
     @Test
+    void delete_userWithMallCenters_failsWithConflictAndDeletesNothing() {
+        when(userRepository.findById("u1")).thenReturn(Mono.just(ana));
+        when(mallCenterRepository.findByUserId("u1"))
+                .thenReturn(Flux.just(new MallCenter("m1", "Mall", "Calle 1", 10L, "u1")));
+
+        StepVerifier.create(service.delete(ADMIN, "u1")).expectError(UserHasMallCentersException.class).verify();
+        verify(userRepository, never()).deleteById(anyString());
+    }
+
+    @Test
+    void delete_foreignKeyRaceReportedByTheRepository_isTheSameConflict() {
+        when(userRepository.findById("u1")).thenReturn(Mono.just(ana));
+        when(mallCenterRepository.findByUserId("u1")).thenReturn(Flux.empty());
+        when(userRepository.deleteById("u1")).thenReturn(Mono.error(new UserHasMallCentersException()));
+
+        StepVerifier.create(service.delete(ADMIN, "u1")).expectError(UserHasMallCentersException.class).verify();
+    }
+
+    @Test
+    void delete_ownAccount_isRefused() {
+        StepVerifier.create(service.delete(ADMIN, "admin-id")).expectError(SelfDeletionException.class).verify();
+        verify(userRepository, never()).findById(anyString());
+        verify(userRepository, never()).deleteById(anyString());
+    }
+
+    @Test
     void delete_unknownUser_failsWithNotFound() {
         when(userRepository.findById("x")).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.delete("x")).expectError(UserNotFoundException.class).verify();
+        StepVerifier.create(service.delete(ADMIN, "x")).expectError(UserNotFoundException.class).verify();
         verify(userRepository, never()).deleteById(anyString());
     }
 }

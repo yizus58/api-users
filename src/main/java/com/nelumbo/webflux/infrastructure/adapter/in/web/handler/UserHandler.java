@@ -2,6 +2,7 @@ package com.nelumbo.webflux.infrastructure.adapter.in.web.handler;
 
 import com.nelumbo.webflux.application.port.in.ManageUsersUseCase;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.RequestValidationException;
+import com.nelumbo.webflux.infrastructure.adapter.in.web.CurrentActor;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.RequestValidator;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.dto.request.UserCreateRequest;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.dto.request.UserUpdateRequest;
@@ -56,7 +57,8 @@ public class UserHandler {
     }
 
     public Mono<ServerResponse> delete(ServerRequest request) {
-        return manageUsers.delete(request.pathVariable("id"))
+        return CurrentActor.of(request)
+                .flatMap(actor -> manageUsers.delete(actor, request.pathVariable("id")))
                 .then(ServerResponse.noContent().build());
     }
 }

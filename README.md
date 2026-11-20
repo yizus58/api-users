@@ -26,16 +26,35 @@ com.nelumbo.webflux
 | Method | Path | Who | Success |
 |---|---|---|---|
 | POST | `/auth/login` | public | 200 user + `accessToken` |
-| GET | `/user/` | authenticated | 200 list |
-| GET | `/user/{id}` | authenticated | 200 user with `mall_centers` |
+| GET | `/user/` | **ADMIN** | 200 list |
+| GET | `/user/{id}` | **ADMIN or that user** | 200 user with `mall_centers` |
 | POST | `/user/` | **ADMIN** | 200 created user (role SOCIO) |
 | PUT | `/user/{id}` | **ADMIN or that user** | 200 |
-| DELETE | `/user/{id}` | **ADMIN** | 204 |
-| GET | `/user/reactive` | authenticated | HTML, one user every 5 s |
-| GET/POST/PUT/DELETE | `/mall-center/`, `/mall-center/{id}` | authenticated | 200/201/204 |
+| DELETE | `/user/{id}` | **ADMIN** (not itself) | 204; 409 if the user still owns mall centers |
+| GET | `/user/reactive` | **ADMIN** | HTML, one user every 5 s |
+| GET/POST/PUT/DELETE | `/mall-center/`, `/mall-center/{id}` | authenticated, see ownership | 200/201/204 |
+
+### Mall center ownership
+
+- An ADMIN sees and manages every mall center and may assign or reassign it to any existing user.
+- A SOCIO lists only its own mall centers (`[]` when it has none), and may read, update or delete only its own.
+  It may create mall centers only with its own id as `userId` and cannot hand one over to someone else.
+- Someone else's mall center: 403 `{"error":"No tiene permisos para realizar esta operación."}` (same body as
+  any other permission error). Unknown id: 404.
+- `capacityLocals` is a positive whole number, as a string, optionally with a trailing `L` (`"100"`, `"100L"`).
+
+### Deleting users
+
+A user who still owns mall centers is **not** deleted: the API answers 409 with
+"El usuario tiene centros comerciales asociados; reasígnelos o elimínelos antes de eliminar el usuario".
+Mall centers are business data with their own lifecycle, so they are never deleted silently with their owner;
+an admin reassigns them first (`PUT /mall-center/{id}` with another `userId`) or deletes them. The foreign key
+`mall_centers.user_id` backs this up: if a mall center is created between the check and the delete, the violation
+is reported as the same 409, never as a 500. An admin cannot delete its own account (409), so the system
+cannot be left without the seeded admin by mistake.
 
 Errors: business and validation errors return the status and the message as plain text (400 validation, 401
-bad credentials, 404 not found, 409 duplicate); missing/invalid token 401, wrong role 403 (JSON `{"error": ...}`);
+bad credentials, 404 not found, 409 duplicate or user with mall centers); missing/invalid token 401, wrong role 403 (JSON `{"error": ...}`);
 anything unexpected 500 `{"message":"An unexpected error occurred"}` without internals.
 Login answers the same 401 "Credenciales incorrectas" for an unknown email and a wrong password, and runs one
 BCrypt check in both cases so timing does not reveal registered emails.

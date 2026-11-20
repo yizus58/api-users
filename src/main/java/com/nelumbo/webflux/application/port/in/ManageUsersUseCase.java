@@ -13,5 +13,9 @@ public interface ManageUsersUseCase {
 
     Mono<User> update(String id, UpdateUserCommand command);
 
-    Mono<Void> delete(String id);
+    /**
+     * Deletes a user that owns no mall centers ({@link com.nelumbo.webflux.domain.exception.UserHasMallCentersException}
+     * otherwise). The acting user cannot delete itself ({@link com.nelumbo.webflux.domain.exception.SelfDeletionException}).
+     */
+    Mono<Void> delete(Actor actor, String id);
 }

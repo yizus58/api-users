@@ -19,5 +19,6 @@ public interface UserRepositoryPort {
     /** Updates an existing user (matched by id). */
     Mono<User> update(User user);
 
+    /** @throws com.nelumbo.webflux.domain.exception.UserHasMallCentersException (as an error signal) if mall centers still reference the user */
     Mono<Void> deleteById(String id);
 }

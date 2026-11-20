@@ -21,4 +21,13 @@ class MallCenterTest {
         assertThat(mall.update("Mall 2", "Calle 2", 20L, "u2"))
                 .isEqualTo(new MallCenter("m1", "Mall 2", "Calle 2", 20L, "u2"));
     }
+
+    @Test
+    void isOwnedBy_comparesTheOwnerId() {
+        MallCenter mall = new MallCenter("m1", "Mall", "Calle 1", 10L, "u1");
+
+        assertThat(mall.isOwnedBy("u1")).isTrue();
+        assertThat(mall.isOwnedBy("u2")).isFalse();
+        assertThat(mall.isOwnedBy(null)).isFalse();
+    }
 }

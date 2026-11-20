@@ -50,6 +50,8 @@ public class SecurityConfig {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .authorizeExchange(exchange -> exchange
                         .pathMatchers("/auth/**", "/v3/**", "/swagger-ui/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/user", "/user/", "/user/reactive").hasAuthority(ADMIN)
+                        .pathMatchers(HttpMethod.GET, "/user/{id}").access(SecurityConfig::adminOrSelf)
                         .pathMatchers(HttpMethod.POST, "/user", "/user/").hasAuthority(ADMIN)
                         .pathMatchers(HttpMethod.DELETE, "/user/*").hasAuthority(ADMIN)
                         .pathMatchers(HttpMethod.PUT, "/user/{id}").access(SecurityConfig::adminOrSelf)

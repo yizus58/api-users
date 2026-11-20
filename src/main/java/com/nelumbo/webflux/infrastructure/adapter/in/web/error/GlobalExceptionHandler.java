@@ -5,8 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nelumbo.webflux.domain.exception.DomainException;
 import com.nelumbo.webflux.domain.exception.DuplicateEmailException;
 import com.nelumbo.webflux.domain.exception.DuplicateUsernameException;
+import com.nelumbo.webflux.domain.exception.ForbiddenOperationException;
 import com.nelumbo.webflux.domain.exception.InvalidCredentialsException;
 import com.nelumbo.webflux.domain.exception.MallCenterNotFoundException;
+import com.nelumbo.webflux.domain.exception.SelfDeletionException;
+import com.nelumbo.webflux.domain.exception.UserHasMallCentersException;
 import com.nelumbo.webflux.domain.exception.UserNotFoundException;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.RequestValidationException;
 import com.nelumbo.webflux.infrastructure.exception.JwtProcessingException;
@@ -65,6 +68,11 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             log.warn("Unreadable request on {}: {}", path, input.getReason());
             return writeText(response, HttpStatus.BAD_REQUEST, input.getReason());
         }
+        if (ex instanceof ForbiddenOperationException) {
+            log.warn("403 on {}: {}", path, ex.getMessage());
+            // Same body as Spring Security's own denials (JsonAccessDeniedHandler).
+            return writeJson(response, HttpStatus.FORBIDDEN, Map.of("error", ex.getMessage()));
+        }
         if (ex instanceof DomainException domain) {
             HttpStatus status = statusOf(domain);
             log.warn("{} on {}: {}", status.value(), path, ex.getMessage());
@@ -86,7 +94,8 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         if (ex instanceof UserNotFoundException || ex instanceof MallCenterNotFoundException) {
             return HttpStatus.NOT_FOUND;
         }
-        if (ex instanceof DuplicateEmailException || ex instanceof DuplicateUsernameException) {
+        if (ex instanceof DuplicateEmailException || ex instanceof DuplicateUsernameException
+                || ex instanceof UserHasMallCentersException || ex instanceof SelfDeletionException) {
             return HttpStatus.CONFLICT;
         }
         if (ex instanceof InvalidCredentialsException) {

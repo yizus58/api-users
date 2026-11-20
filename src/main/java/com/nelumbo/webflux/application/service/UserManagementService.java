@@ -1,5 +1,6 @@
 package com.nelumbo.webflux.application.service;
 
+import com.nelumbo.webflux.application.port.in.Actor;
 import com.nelumbo.webflux.application.port.in.CreateUserCommand;
 import com.nelumbo.webflux.application.port.in.ManageUsersUseCase;
 import com.nelumbo.webflux.application.port.in.UpdateUserCommand;
@@ -9,6 +10,8 @@ import com.nelumbo.webflux.application.port.out.PasswordHasherPort;
 import com.nelumbo.webflux.application.port.out.UserRepositoryPort;
 import com.nelumbo.webflux.domain.exception.DuplicateEmailException;
 import com.nelumbo.webflux.domain.exception.DuplicateUsernameException;
+import com.nelumbo.webflux.domain.exception.SelfDeletionException;
+import com.nelumbo.webflux.domain.exception.UserHasMallCentersException;
 import com.nelumbo.webflux.domain.exception.UserNotFoundException;
 import com.nelumbo.webflux.domain.model.User;
 import reactor.core.publisher.Flux;
@@ -62,9 +65,23 @@ public class UserManagementService implements ManageUsersUseCase {
                 .flatMap(userRepository::update);
     }
 
+    /**
+     * Policy: refuse (409) instead of cascading. Mall centers are business data with their own
+     * lifecycle; deleting them silently together with their owner would lose data, and leaving them
+     * orphaned would break the foreign key. They must be reassigned (PUT /mallcenter/{id}) or
+     * deleted first. The repository also maps the foreign-key violation, so a mall center created
+     * concurrently with the delete gives the same 409 instead of a 500.
+     */
     @Override
-    public Mono<Void> delete(String id) {
-        return existingUser(id).flatMap(user -> userRepository.deleteById(id));
+    public Mono<Void> delete(Actor actor, String id) {
+        if (actor.is(id)) {
+            return Mono.error(new SelfDeletionException());
+        }
+        return existingUser(id)
+                .flatMap(user -> mallCenterRepository.findByUserId(id).hasElements())
+                .flatMap(hasMallCenters -> hasMallCenters
+                        ? Mono.<Void>error(new UserHasMallCentersException())
+                        : userRepository.deleteById(id));
     }
 
     private Mono<User> existingUser(String id) {

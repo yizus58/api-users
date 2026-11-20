@@ -1,5 +1,6 @@
 package com.nelumbo.webflux.infrastructure.adapter.out.persistence;
 
+import com.nelumbo.webflux.domain.exception.UserHasMallCentersException;
 import com.nelumbo.webflux.domain.model.MallCenter;
 import com.nelumbo.webflux.domain.model.User;
 import com.nelumbo.webflux.support.RequiresPostgres;
@@ -101,12 +102,13 @@ class PersistenceAdaptersTest {
     }
 
     @Test
-    void deletingAUserThatOwnsMallCenters_isRejectedByTheForeignKey() {
+    void deletingAUserThatOwnsMallCenters_isRejectedByTheForeignKey_asADomainConflict() {
         User owner = users.insert(User.newPartner("ana", "ana@mail.com", "hash")).block();
         mallCenters.insert(MallCenter.create("Mall", "Calle 1", 10L, owner.getId())).block();
 
         StepVerifier.create(users.deleteById(owner.getId()))
-                .expectError(DataIntegrityViolationException.class)
+                .expectError(UserHasMallCentersException.class)
                 .verify();
+        StepVerifier.create(users.findById(owner.getId())).expectNextCount(1).verifyComplete();
     }
 }

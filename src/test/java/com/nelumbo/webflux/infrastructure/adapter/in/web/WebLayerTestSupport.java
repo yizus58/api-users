@@ -4,6 +4,7 @@ import com.nelumbo.webflux.application.port.in.LoginUseCase;
 import com.nelumbo.webflux.application.port.in.ManageMallCentersUseCase;
 import com.nelumbo.webflux.application.port.in.ManageUsersUseCase;
 import com.nelumbo.webflux.application.port.out.UserRepositoryPort;
+import com.nelumbo.webflux.application.port.in.Actor;
 import com.nelumbo.webflux.domain.model.User;
 import com.nelumbo.webflux.infrastructure.adapter.in.view.UsersViewHandler;
 import com.nelumbo.webflux.infrastructure.adapter.in.web.error.GlobalExceptionHandler;
@@ -45,6 +46,8 @@ public abstract class WebLayerTestSupport {
     protected static final String SIGNING_KEY = "test-only-signing-key-not-used-outside-tests-0123456789";
     protected static final User ADMIN = new User("admin-id", "admin", "admin@mail.com", "h", "ADMIN");
     protected static final User SOCIO = new User("socio-id", "socio", "socio@mail.com", "h", "SOCIO");
+    protected static final Actor ADMIN_ACTOR = new Actor("admin-id", "ADMIN");
+    protected static final Actor SOCIO_ACTOR = new Actor("socio-id", "SOCIO");
 
     @Autowired
     protected WebTestClient client;
