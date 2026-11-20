@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
@@ -33,12 +34,15 @@ import static org.mockito.Mockito.when;
  * user lookup done by the JWT filter are mocked.
  */
 @WebFluxTest
+// Test properties beat OS environment variables, so a developer's exported APP_SECURITY_JWT_SECRET cannot leak in.
+@TestPropertySource(properties = "app.security.jwt.secret=" + WebLayerTestSupport.SIGNING_KEY)
 @Import({AuthRouter.class, UserRouter.class, MallCenterRouter.class,
         AuthHandler.class, UserHandler.class, MallCenterHandler.class, UsersViewHandler.class,
         RequestValidator.class, GlobalExceptionHandler.class,
         SecurityConfig.class, CustomAuthenticationEntryPoint.class, JwtService.class})
 public abstract class WebLayerTestSupport {
 
+    protected static final String SIGNING_KEY = "test-only-signing-key-not-used-outside-tests-0123456789";
     protected static final User ADMIN = new User("admin-id", "admin", "admin@mail.com", "h", "ADMIN");
     protected static final User SOCIO = new User("socio-id", "socio", "socio@mail.com", "h", "SOCIO");
 
