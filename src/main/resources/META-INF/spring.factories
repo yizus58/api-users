@@ -1,2 +1,2 @@
-org.springframework.context.ApplicationContextInitializer=com.nelumbo.webflux.config.initialization.DatabaseCreationInitializer
-org.springframework.boot.env.EnvironmentPostProcessor=com.nelumbo.webflux.config.dotenv.DotenvEnvironmentPostProcessor
+org.springframework.context.ApplicationContextInitializer=com.nelumbo.webflux.infrastructure.config.initialization.DatabaseCreationInitializer
+org.springframework.boot.env.EnvironmentPostProcessor=com.nelumbo.webflux.infrastructure.config.dotenv.DotenvEnvironmentPostProcessor

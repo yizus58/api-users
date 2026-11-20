@@ -1,6 +1,6 @@
 package com.nelumbo.webflux.infrastructure.adapter.out.security;
 
-import com.nelumbo.webflux.config.security.JwtService;
+import com.nelumbo.webflux.infrastructure.adapter.out.security.JwtService;
 import com.nelumbo.webflux.domain.model.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;

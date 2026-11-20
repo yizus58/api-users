@@ -1,7 +1,7 @@
 package com.nelumbo.webflux.infrastructure.adapter.out.security;
 
 import com.nelumbo.webflux.application.port.out.TokenProviderPort;
-import com.nelumbo.webflux.config.security.JwtService;
+import com.nelumbo.webflux.infrastructure.adapter.out.security.JwtService;
 import com.nelumbo.webflux.domain.model.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

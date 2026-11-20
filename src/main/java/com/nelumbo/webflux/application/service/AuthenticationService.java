@@ -7,8 +7,10 @@ import com.nelumbo.webflux.application.port.out.PasswordHasherPort;
 import com.nelumbo.webflux.application.port.out.TokenProviderPort;
 import com.nelumbo.webflux.application.port.out.UserRepositoryPort;
 import com.nelumbo.webflux.domain.exception.InvalidCredentialsException;
-import com.nelumbo.webflux.domain.exception.UserNotFoundException;
+import com.nelumbo.webflux.domain.model.User;
 import reactor.core.publisher.Mono;
+
+import java.util.Optional;
 
 public class AuthenticationService implements LoginUseCase {
 
@@ -24,13 +26,18 @@ public class AuthenticationService implements LoginUseCase {
         this.tokenProvider = tokenProvider;
     }
 
+    /**
+     * Unknown email and wrong password fail the same way (same exception, so same status and body), and
+     * both run one password check, so the response time does not reveal whether the email is registered.
+     */
     @Override
     public Mono<LoginResult> login(LoginCommand command) {
         return userRepository.findByEmail(command.email())
-                .switchIfEmpty(Mono.error(UserNotFoundException::new))
-                .flatMap(user -> passwordHasher.verify(command.password(), user.getPasswordHash())
-                        .flatMap(matches -> Boolean.TRUE.equals(matches)
-                                ? Mono.fromCallable(() -> new LoginResult(user, tokenProvider.issueAccessToken(user)))
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty())
+                .flatMap(user -> passwordHasher.verify(command.password(), user.map(User::getPasswordHash).orElse(null))
+                        .flatMap(matches -> user.isPresent() && Boolean.TRUE.equals(matches)
+                                ? Mono.fromCallable(() -> new LoginResult(user.get(), tokenProvider.issueAccessToken(user.get())))
                                 : Mono.error(new InvalidCredentialsException())));
     }
 }

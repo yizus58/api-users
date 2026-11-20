@@ -5,7 +5,6 @@ import com.nelumbo.webflux.application.port.out.PasswordHasherPort;
 import com.nelumbo.webflux.application.port.out.TokenProviderPort;
 import com.nelumbo.webflux.application.port.out.UserRepositoryPort;
 import com.nelumbo.webflux.domain.exception.InvalidCredentialsException;
-import com.nelumbo.webflux.domain.exception.UserNotFoundException;
 import com.nelumbo.webflux.domain.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,11 +60,26 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void login_withUnknownEmail_fails() {
+    void login_withUnknownEmail_failsExactlyLikeAWrongPassword_afterADummyPasswordCheck() {
         when(userRepository.findByEmail("nobody@mail.com")).thenReturn(Mono.empty());
+        when(passwordHasher.verify("whatever", null)).thenReturn(Mono.just(false));
 
         StepVerifier.create(service.login(new LoginCommand("nobody@mail.com", "whatever")))
-                .expectError(UserNotFoundException.class)
+                .expectErrorSatisfies(e -> org.assertj.core.api.Assertions.assertThat(e)
+                        .isInstanceOf(InvalidCredentialsException.class)
+                        .hasMessage("Credenciales incorrectas"))
+                .verify();
+        verify(passwordHasher).verify("whatever", null);
+        verify(tokenProvider, never()).issueAccessToken(any());
+    }
+
+    @Test
+    void login_whenHasherWronglyReturnsTrueForUnknownUser_stillFails() {
+        when(userRepository.findByEmail("nobody@mail.com")).thenReturn(Mono.empty());
+        when(passwordHasher.verify("whatever", null)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(service.login(new LoginCommand("nobody@mail.com", "whatever")))
+                .expectError(InvalidCredentialsException.class)
                 .verify();
     }
 }
