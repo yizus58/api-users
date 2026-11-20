@@ -67,11 +67,16 @@ public final class WebMapper {
     }
 
     /** Accepts "100" and, as before, a Java-style long literal such as "100L". */
+    /** A positive whole number, optionally with a trailing "L" (e.g. "100" or "100L"), as clients already send. */
     static Long parseCapacity(String capacityLocals) {
-        try {
-            return Long.parseLong(capacityLocals.toUpperCase(Locale.ROOT).replace("L", ""));
-        } catch (NumberFormatException e) {
+        String value = capacityLocals.trim().toUpperCase(Locale.ROOT);
+        if (!value.matches("\\d{1,18}L?")) {
             throw new RequestValidationException("capacityLocals: La capacityLocals debe ser un número entero");
         }
+        long capacity = Long.parseLong(value.endsWith("L") ? value.substring(0, value.length() - 1) : value);
+        if (capacity <= 0) {
+            throw new RequestValidationException("capacityLocals: La capacityLocals debe ser mayor a 0");
+        }
+        return capacity;
     }
 }
